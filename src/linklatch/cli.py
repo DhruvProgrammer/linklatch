@@ -1,0 +1,254 @@
+"""Command-line interface for LinkLatch."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from . import __version__
+from .checker import LinkChecker, LinkResult
+from .extractors import supports
+
+DEFAULT_EXCLUDES = {
+    ".git",
+    ".nox",
+    ".tox",
+    ".venv",
+    "__pycache__",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+}
+
+
+def _ignore_pattern(value: str) -> re.Pattern[str]:
+    try:
+        return re.compile(value)
+    except re.error as error:
+        raise argparse.ArgumentTypeError(
+            f"invalid regular expression: {error}"
+        ) from error
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="linklatch",
+        description=(
+            "Check local file links and heading anchors in Markdown and HTML. "
+            "External URLs are reported as skipped, never fetched."
+        ),
+    )
+    parser.add_argument(
+        "paths",
+        nargs="*",
+        default=["."],
+        help="files or directories to scan (default: current directory)",
+    )
+    parser.add_argument(
+        "--site-root",
+        type=Path,
+        metavar="DIR",
+        help="map root-relative links such as /guide/ to a local site directory",
+    )
+    parser.add_argument(
+        "--ignore",
+        action="append",
+        default=[],
+        type=_ignore_pattern,
+        metavar="REGEX",
+        help="skip targets matching REGEX; may be repeated",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="output format (default: text)",
+    )
+    parser.add_argument(
+        "--show-skipped",
+        action="store_true",
+        help="include skipped external, ignored, and root-relative links",
+    )
+    parser.add_argument(
+        "--no-default-excludes",
+        action="store_true",
+        help="scan dependency/build directories such as node_modules and dist",
+    )
+    parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="disable ANSI colors in text output",
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="hide the summary; broken links are still printed",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    return parser
+
+
+def discover_files(
+    paths: Sequence[str], use_default_excludes: bool = True
+) -> list[Path]:
+    discovered: set[Path] = set()
+    excludes = set() if not use_default_excludes else DEFAULT_EXCLUDES
+
+    for raw_path in paths:
+        path = Path(raw_path)
+        if not path.exists():
+            raise ValueError(f"path does not exist: {raw_path}")
+        if path.is_file():
+            if not supports(path):
+                raise ValueError(f"unsupported file type: {raw_path}")
+            discovered.add(path.resolve())
+            continue
+        if not path.is_dir():
+            raise ValueError(f"not a file or directory: {raw_path}")
+
+        for directory, directory_names, file_names in os.walk(path):
+            directory_names[:] = sorted(
+                name for name in directory_names if name not in excludes
+            )
+            for file_name in sorted(file_names):
+                candidate = Path(directory) / file_name
+                if supports(candidate):
+                    discovered.add(candidate.resolve())
+
+    return sorted(discovered, key=lambda item: str(item).casefold())
+
+
+def _display_path(path: Path) -> str:
+    try:
+        relative = os.path.relpath(path.resolve(), Path.cwd().resolve())
+    except (OSError, ValueError):
+        return str(path)
+    return Path(relative).as_posix()
+
+
+def _issue_payload(result: LinkResult) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "file": _display_path(result.source),
+        "line": result.link.line,
+        "column": result.link.column,
+        "target": result.link.target,
+        "status": result.status,
+        "reason": result.reason,
+    }
+    if result.resolved is not None:
+        payload["resolved"] = _display_path(result.resolved)
+    return payload
+
+
+def _json_report(
+    files: list[Path], results: list[LinkResult], show_skipped: bool
+) -> str:
+    broken = [result for result in results if result.status == "broken"]
+    skipped = [result for result in results if result.status == "skipped"]
+    payload = {
+        "tool": "linklatch",
+        "version": __version__,
+        "ok": not broken,
+        "summary": {
+            "files": len(files),
+            "links": len(results),
+            "valid": sum(result.status == "ok" for result in results),
+            "broken": len(broken),
+            "skipped": len(skipped),
+        },
+        "issues": [_issue_payload(result) for result in broken],
+        "skipped": (
+            [_issue_payload(result) for result in skipped] if show_skipped else []
+        ),
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def _text_report(
+    files: list[Path],
+    results: list[LinkResult],
+    show_skipped: bool,
+    color: bool,
+    quiet: bool,
+) -> str:
+    def paint(text: str, code: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if color else text
+
+    lines: list[str] = []
+    for result in results:
+        if result.status == "ok":
+            continue
+        if result.status == "skipped" and not show_skipped:
+            continue
+        label = (
+            paint("BROKEN", "1;31")
+            if result.status == "broken"
+            else paint("SKIPPED", "33")
+        )
+        location = (
+            f"{_display_path(result.source)}:{result.link.line}:{result.link.column}"
+        )
+        lines.append(f"{location}: {label} {result.link.target!r} - {result.reason}")
+
+    broken = sum(result.status == "broken" for result in results)
+    valid = sum(result.status == "ok" for result in results)
+    skipped = sum(result.status == "skipped" for result in results)
+    if not quiet:
+        summary = (
+            f"Checked {len(results)} links in {len(files)} files: "
+            f"{valid} valid, {broken} broken, {skipped} skipped."
+        )
+        lines.append(paint(summary, "1;31" if broken else "32"))
+        if not broken:
+            lines.append("No broken local links found.")
+    return "\n".join(lines)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.site_root is not None and not args.site_root.is_dir():
+        parser.error(f"--site-root is not a directory: {args.site_root}")
+
+    try:
+        files = discover_files(args.paths, not args.no_default_excludes)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+    if not files:
+        parser.error("no Markdown or HTML files found")
+
+    checker = LinkChecker(site_root=args.site_root, ignores=tuple(args.ignore))
+    try:
+        results = checker.check_files(files)
+    except OSError as error:
+        print(f"linklatch: error: {error}", file=sys.stderr)
+        return 2
+
+    if args.format == "json":
+        output = _json_report(files, results, args.show_skipped)
+    else:
+        use_color = (
+            not args.no_color
+            and sys.stdout.isatty()
+            and os.environ.get("NO_COLOR") is None
+        )
+        output = _text_report(files, results, args.show_skipped, use_color, args.quiet)
+    if output:
+        print(output)
+    return 1 if any(result.status == "broken" for result in results) else 0
+
+
+def entrypoint() -> None:
+    raise SystemExit(main())

@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "linklatch"
+version = "0.1.0"
+description = "Catch broken local links and anchors in Markdown and HTML before they ship."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Dhruv", email = "superherosuperman1970@gmail.com" }
+]
+keywords = [
+  "markdown",
+  "html",
+  "documentation",
+  "static-site",
+  "link-checker",
+  "broken-links",
+  "anchor-links",
+  "cli",
+  "developer-tools",
+  "ci",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Documentation",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Text Processing :: Markup :: HTML",
+  "Topic :: Text Processing :: Markup :: Markdown",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "build>=1.2",
+  "hatchling>=1.25",
+  "ruff>=0.9",
+  "twine>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/DhruvProgrammer/linklatch"
+Repository = "https://github.com/DhruvProgrammer/linklatch"
+Issues = "https://github.com/DhruvProgrammer/linklatch/issues"
+Changelog = "https://github.com/DhruvProgrammer/linklatch/blob/main/CHANGELOG.md"
+
+[project.scripts]
+linklatch = "linklatch.cli:entrypoint"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/linklatch"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/examples",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/LICENSE",
+  "/SECURITY.md",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
