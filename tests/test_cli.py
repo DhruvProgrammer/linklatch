@@ -161,6 +161,42 @@ class CLIIntegrationTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(output, "")
 
+    def test_github_format_emits_error_annotations(self) -> None:
+        self.write("README.md", "[Missing](missing.md)\n")
+        exit_code, output = self.run_cli(str(self.root), "--format", "github")
+        lines = output.splitlines()
+        self.assertEqual(exit_code, 1)
+        self.assertTrue(lines[0].startswith("::error file="))
+        self.assertIn(",line=1,col=1,title=Broken link::", lines[0])
+        self.assertTrue(lines[0].endswith("missing.md - file not found"))
+        self.assertEqual(
+            lines[-1],
+            "Checked 1 links in 1 files: 0 valid, 1 broken, 0 skipped.",
+        )
+
+    def test_github_format_escapes_annotation_properties(self) -> None:
+        self.write("docs,with,commas/README.md", "[Missing](missing.md)\n")
+        _, output = self.run_cli(
+            str(self.root / "docs,with,commas"), "--format", "github"
+        )
+        properties = output.splitlines()[0].split("::")[1]
+        self.assertIn("%2C", properties)
+        self.assertNotIn(",with,", properties)
+
+    def test_github_format_shows_skipped_as_notices(self) -> None:
+        self.write("README.md", "[Website](https://example.com)\n")
+        _, output = self.run_cli(str(self.root), "--format", "github")
+        self.assertNotIn("::notice", output)
+        _, output = self.run_cli(str(self.root), "--format", "github", "--show-skipped")
+        self.assertIn("::notice file=", output)
+        self.assertIn("https://example.com - external or non-file URL", output)
+
+    def test_github_format_quiet_hides_summary(self) -> None:
+        self.write("README.md", "[Missing](missing.md)\n")
+        _, output = self.run_cli(str(self.root), "--format", "github", "--quiet")
+        self.assertEqual(len(output.splitlines()), 1)
+        self.assertTrue(output.startswith("::error "))
+
 
 if __name__ == "__main__":
     unittest.main()

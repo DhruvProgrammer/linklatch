@@ -66,9 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "github"),
         default="text",
-        help="output format (default: text)",
+        help="output format: text, json, or GitHub Actions annotations (default: text)",
     )
     parser.add_argument(
         "--show-skipped",
@@ -174,6 +174,52 @@ def _json_report(
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
 
+def _summary_line(files: list[Path], results: list[LinkResult]) -> str:
+    valid = sum(result.status == "ok" for result in results)
+    broken = sum(result.status == "broken" for result in results)
+    skipped = sum(result.status == "skipped" for result in results)
+    return (
+        f"Checked {len(results)} links in {len(files)} files: "
+        f"{valid} valid, {broken} broken, {skipped} skipped."
+    )
+
+
+def _escape_github(value: str, *, property_value: bool = False) -> str:
+    """Escape workflow commands as required by the GitHub Actions toolkit."""
+
+    value = value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if property_value:
+        value = value.replace(":", "%3A").replace(",", "%2C")
+    return value
+
+
+def _github_report(
+    files: list[Path],
+    results: list[LinkResult],
+    show_skipped: bool,
+    quiet: bool,
+) -> str:
+    lines: list[str] = []
+    for result in results:
+        if result.status == "ok":
+            continue
+        if result.status == "skipped" and not show_skipped:
+            continue
+        is_broken = result.status == "broken"
+        level = "error" if is_broken else "notice"
+        title = "Broken link" if is_broken else "Skipped link"
+        properties = (
+            f"file={_escape_github(_display_path(result.source), property_value=True)},"
+            f"line={result.link.line},col={result.link.column},"
+            f"title={_escape_github(title, property_value=True)}"
+        )
+        message = _escape_github(f"{result.link.target} - {result.reason}")
+        lines.append(f"::{level} {properties}::{message}")
+    if not quiet:
+        lines.append(_summary_line(files, results))
+    return "\n".join(lines)
+
+
 def _text_report(
     files: list[Path],
     results: list[LinkResult],
@@ -201,13 +247,8 @@ def _text_report(
         lines.append(f"{location}: {label} {result.link.target!r} - {result.reason}")
 
     broken = sum(result.status == "broken" for result in results)
-    valid = sum(result.status == "ok" for result in results)
-    skipped = sum(result.status == "skipped" for result in results)
     if not quiet:
-        summary = (
-            f"Checked {len(results)} links in {len(files)} files: "
-            f"{valid} valid, {broken} broken, {skipped} skipped."
-        )
+        summary = _summary_line(files, results)
         lines.append(paint(summary, "1;31" if broken else "32"))
         if not broken:
             lines.append("No broken local links found.")
@@ -238,6 +279,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.format == "json":
         output = _json_report(files, results, args.show_skipped)
+    elif args.format == "github":
+        output = _github_report(files, results, args.show_skipped, args.quiet)
     else:
         use_color = (
             not args.no_color

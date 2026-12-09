@@ -80,6 +80,12 @@ Produce JSON for CI, scripts, or dashboards:
 linklatch docs --format json --show-skipped
 ```
 
+Annotate pull requests directly in GitHub Actions:
+
+```console
+linklatch docs --format github
+```
+
 ## Example output
 
 ```text
@@ -120,7 +126,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install linklatch
-      - run: linklatch .
+      - run: linklatch . --format github
 ```
 
 Until the package is published to PyPI, install it directly from this repository:
@@ -175,9 +181,9 @@ A directory without an index is treated as broken.
 ## Command reference
 
 ```text
-usage: linklatch [-h] [--site-root DIR] [--ignore REGEX] [--format {text,json}]
-                 [--show-skipped] [--no-default-excludes] [--no-color]
-                 [--quiet] [--version]
+usage: linklatch [-h] [--site-root DIR] [--ignore REGEX]
+                 [--format {text,json,github}] [--show-skipped]
+                 [--no-default-excludes] [--no-color] [--quiet] [--version]
                  [paths ...]
 ```
 
@@ -186,7 +192,7 @@ usage: linklatch [-h] [--site-root DIR] [--ignore REGEX] [--format {text,json}]
 | `paths` | Files or directories to scan; defaults to `.` |
 | `--site-root DIR` | Root directory for `/...` links |
 | `--ignore REGEX` | Skip matching targets; repeatable |
-| `--format {text,json}` | Select human-readable text or JSON output |
+| `--format {text,json,github}` | Select text, JSON, or GitHub Actions annotation output |
 | `--show-skipped` | Show external, ignored, and root-relative skipped links |
 | `--no-default-excludes` | Scan `node_modules`, `.venv`, `dist`, and similar directories |
 | `--no-color` | Disable ANSI colors |
