@@ -30,7 +30,7 @@ class DiscoveryTests(unittest.TestCase):
         self.write("docs/not-docs.txt")
         files = discover_files([str(self.root)])
         self.assertEqual(
-            [path.relative_to(self.root).as_posix() for path in files],
+            [path.relative_to(self.root.resolve()).as_posix() for path in files],
             ["docs/other.markdown", "docs/page.html", "index.md"],
         )
 
