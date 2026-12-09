@@ -52,4 +52,4 @@ Include:
 
 ## Code of conduct
 
-Be respectful, specific, and constructive. Critique code and ideas rather than people.
+Be respectful, specific, and constructive. Critique code and ideas rather than people. The full expectations and enforcement process are in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

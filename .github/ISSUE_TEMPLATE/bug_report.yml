@@ -1,0 +1,78 @@
+name: Bug report
+description: Report a crash, false positive, false negative, or incorrect result.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make LinkLatch more reliable. Please search existing issues first.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the problem, including the actual output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: Explain what LinkLatch should have reported instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Paste the smallest Markdown or HTML file, the directory layout, and the command that reproduces the issue.
+      render: shell
+      placeholder: |
+        # Files
+        README.md -> [Guide](docs/missing.md)
+
+        # Command
+        linklatch .
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LinkLatch version
+      description: Output of `linklatch --version`.
+      placeholder: linklatch 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: 3.12.4
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Paste text or JSON output, tracebacks, or CI logs.
+      render: text
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I can reproduce this with the latest release.
+          required: false

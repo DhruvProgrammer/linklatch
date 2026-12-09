@@ -319,4 +319,4 @@ Distributed under the [MIT License](LICENSE). Copyright (c) 2026 Dhruv.
 
 ## Contributing
 
-Issues, bug reports, documentation improvements, and focused pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Issues, bug reports, documentation improvements, and focused pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
