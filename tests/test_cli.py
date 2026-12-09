@@ -18,10 +18,11 @@ class DiscoveryTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary_directory.cleanup()
 
-    def write(self, relative: str) -> None:
+    def write(self, relative: str) -> Path:
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# Test\n", encoding="utf-8")
+        return path
 
     def test_discovers_markdown_and_html_recursively(self) -> None:
         self.write("index.md")
