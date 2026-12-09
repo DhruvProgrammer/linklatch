@@ -153,6 +153,7 @@ For documentation that is checked out under `docs/` but published at the root of
 | Markdown heading | `[Install](guide.md#installation)` | Target file and heading slug must exist |
 | Same-page anchor | `[Usage](#usage)` | Heading must exist in the current file |
 | HTML anchor | `page.html#intro` | Matching `id` or legacy `a name` must exist |
+| HTML media | `<img srcset>` / `<video poster>` | Every local candidate must exist |
 | Root-relative URL | `/guide/install.html` | Resolved beneath `--site-root`, if provided |
 | External URL | `https://example.com` | Skipped, never fetched |
 | Ignored target | `--ignore '^generated/'` | Skipped and counted separately |

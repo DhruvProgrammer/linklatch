@@ -33,6 +33,9 @@ _SHORTCUT_REFERENCE_RE = re.compile(r"!?\[([^\]]+)\]")
 _INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
 _TRAILING_HASHES_RE = re.compile(r"[ \t]+#+[ \t]*$")
 _MARKDOWN_LINK_RE = re.compile(r"!?\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])")
+_SRCSET_CANDIDATE_RE = re.compile(
+    r"\s*(data:[^\s]*|[^\s,]+)(?:\s+\d+(?:\.\d+)?[wx])?\s*(?:,|$)"
+)
 
 
 def slugify(text: str) -> str:
@@ -71,6 +74,19 @@ class _HTMLExtractor(HTMLParser):
                 self.links.append(
                     ExtractedLink(target=target.strip(), line=line, column=column + 1)
                 )
+
+        srcset = attributes.get("srcset")
+        if srcset:
+            for match in _SRCSET_CANDIDATE_RE.finditer(srcset):
+                self.links.append(
+                    ExtractedLink(target=match.group(1), line=line, column=column + 1)
+                )
+
+        poster = attributes.get("poster")
+        if poster is not None and poster.strip():
+            self.links.append(
+                ExtractedLink(target=poster.strip(), line=line, column=column + 1)
+            )
 
 
 def extract_html(text: str) -> tuple[list[ExtractedLink], set[str]]:

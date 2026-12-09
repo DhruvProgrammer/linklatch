@@ -138,6 +138,29 @@ class HTMLExtractionTests(unittest.TestCase):
         links, _ = extract_html('<a href="missing.md">Missing')
         self.assertEqual([link.target for link in links], ["missing.md"])
 
+    def test_srcset_and_poster_attributes(self) -> None:
+        source = (
+            '<img srcset="small.png 1x, large.png 2x" src="fallback.png">'
+            '<video poster="cover.jpg"></video>'
+        )
+        links, _ = extract_html(source)
+        self.assertEqual(
+            [link.target for link in links],
+            ["fallback.png", "small.png", "large.png", "cover.jpg"],
+        )
+
+    def test_srcset_data_url_is_not_split_into_fake_paths(self) -> None:
+        source = '<img srcset="data:image/png;base64,AAAA 1x, real.png 2x">'
+        links, _ = extract_html(source)
+        self.assertEqual(
+            [link.target for link in links],
+            ["data:image/png;base64,AAAA", "real.png"],
+        )
+
+    def test_srcset_without_descriptors(self) -> None:
+        links, _ = extract_html('<img srcset="one.png,two.png">')
+        self.assertEqual([link.target for link in links], ["one.png", "two.png"])
+
 
 class ReferenceParsingTests(unittest.TestCase):
     def test_reference_lines_are_not_also_treated_as_shortcuts(self) -> None:
