@@ -217,7 +217,7 @@ A JSON report has a stable top-level shape:
 ```json
 {
   "tool": "linklatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "ok": false,
   "summary": {
     "files": 1,
