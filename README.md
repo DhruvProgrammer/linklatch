@@ -74,6 +74,12 @@ Ignore generated or intentionally virtual paths:
 linklatch . --ignore '^generated/' --ignore '^/api/'
 ```
 
+Skip draft pages and generated files during discovery:
+
+```console
+linklatch . --exclude "drafts" --exclude "*.generated.md"
+```
+
 Produce JSON for CI, scripts, or dashboards:
 
 ```console
@@ -181,7 +187,7 @@ A directory without an index is treated as broken.
 ## Command reference
 
 ```text
-usage: linklatch [-h] [--site-root DIR] [--ignore REGEX]
+usage: linklatch [-h] [--site-root DIR] [--ignore REGEX] [--exclude GLOB]
                  [--format {text,json,github}] [--show-skipped]
                  [--no-default-excludes] [--no-color] [--quiet] [--version]
                  [paths ...]
@@ -192,6 +198,7 @@ usage: linklatch [-h] [--site-root DIR] [--ignore REGEX]
 | `paths` | Files or directories to scan; defaults to `.` |
 | `--site-root DIR` | Root directory for `/...` links |
 | `--ignore REGEX` | Skip matching targets; repeatable |
+| `--exclude GLOB` | Skip discovered files or directories matching a glob; repeatable |
 | `--format {text,json,github}` | Select text, JSON, or GitHub Actions annotation output |
 | `--show-skipped` | Show external, ignored, and root-relative skipped links |
 | `--no-default-excludes` | Scan `node_modules`, `.venv`, `dist`, and similar directories |

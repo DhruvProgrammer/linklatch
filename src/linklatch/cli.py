@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -65,6 +66,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip targets matching REGEX; may be repeated",
     )
     parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="skip discovered files or directories matching GLOB; may be repeated",
+    )
+    parser.add_argument(
         "--format",
         choices=("text", "json", "github"),
         default="text",
@@ -98,11 +106,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _matches_exclude(path: Path, root: Path, patterns: Sequence[str]) -> bool:
+    try:
+        relative = path.relative_to(root).as_posix()
+    except ValueError:
+        relative = path.as_posix()
+    for pattern in patterns:
+        normalised = pattern.replace(os.sep, "/")
+        if fnmatch.fnmatchcase(relative, normalised) or fnmatch.fnmatchcase(
+            path.name, normalised
+        ):
+            return True
+    return False
+
+
 def discover_files(
-    paths: Sequence[str], use_default_excludes: bool = True
+    paths: Sequence[str],
+    use_default_excludes: bool = True,
+    excludes: Sequence[str] = (),
 ) -> list[Path]:
     discovered: set[Path] = set()
-    excludes = set() if not use_default_excludes else DEFAULT_EXCLUDES
+    default_excludes = set() if not use_default_excludes else DEFAULT_EXCLUDES
 
     for raw_path in paths:
         path = Path(raw_path)
@@ -116,12 +140,19 @@ def discover_files(
         if not path.is_dir():
             raise ValueError(f"not a file or directory: {raw_path}")
 
+        root = path.resolve()
         for directory, directory_names, file_names in os.walk(path):
+            current = Path(directory)
             directory_names[:] = sorted(
-                name for name in directory_names if name not in excludes
+                name
+                for name in directory_names
+                if name not in default_excludes
+                and not _matches_exclude(current / name, root, excludes)
             )
             for file_name in sorted(file_names):
-                candidate = Path(directory) / file_name
+                candidate = current / file_name
+                if _matches_exclude(candidate, root, excludes):
+                    continue
                 if supports(candidate):
                     discovered.add(candidate.resolve())
 
@@ -263,7 +294,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(f"--site-root is not a directory: {args.site_root}")
 
     try:
-        files = discover_files(args.paths, not args.no_default_excludes)
+        files = discover_files(args.paths, not args.no_default_excludes, args.exclude)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

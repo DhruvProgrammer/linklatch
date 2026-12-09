@@ -48,6 +48,31 @@ class DiscoveryTests(unittest.TestCase):
             2,
         )
 
+    def test_exclude_globs_skip_files_and_directories(self) -> None:
+        self.write("index.md")
+        self.write("drafts/page.md")
+        self.write("docs/page.md")
+        self.write("docs/page.generated.md")
+        files = discover_files([str(self.root)], excludes=("drafts", "*.generated.md"))
+        self.assertEqual(
+            [path.relative_to(self.root.resolve()).as_posix() for path in files],
+            ["docs/page.md", "index.md"],
+        )
+
+    def test_exclude_patterns_can_target_nested_paths(self) -> None:
+        self.write("docs/public/page.md")
+        self.write("docs/private/page.md")
+        files = discover_files([str(self.root)], excludes=("docs/private/*",))
+        self.assertEqual(
+            [path.relative_to(self.root.resolve()).as_posix() for path in files],
+            ["docs/public/page.md"],
+        )
+
+    def test_explicit_files_bypass_excludes(self) -> None:
+        path = self.write("drafts/page.md")
+        files = discover_files([str(path)], excludes=("drafts",))
+        self.assertEqual(files, [path.resolve()])
+
     def test_missing_path_raises(self) -> None:
         with self.assertRaisesRegex(ValueError, "path does not exist"):
             discover_files([str(self.root / "missing")])
@@ -70,10 +95,11 @@ class CLIIntegrationTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary_directory.cleanup()
 
-    def write(self, relative: str, content: str) -> None:
+    def write(self, relative: str, content: str) -> Path:
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
+        return path
 
     def run_cli(self, *arguments: str) -> tuple[int, str]:
         output = io.StringIO()
@@ -154,6 +180,17 @@ class CLIIntegrationTests(unittest.TestCase):
             str(self.root / "site"),
         )
         self.assertEqual(exit_code, 0)
+
+    def test_exclude_option_skips_problem_files(self) -> None:
+        self.write("index.md", "[Draft](drafts/page.md)\n")
+        self.write("drafts/page.md", "[Broken](missing.md)\n")
+        exit_code, _ = self.run_cli(str(self.root))
+        self.assertEqual(exit_code, 1)
+        exit_code, output = self.run_cli(
+            str(self.root), "--exclude", "drafts", "--no-color"
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertIn("No broken local links found.", output)
 
     def test_quiet_hides_summary(self) -> None:
         self.write("index.md", "[External](https://example.com)\n")
